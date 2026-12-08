@@ -1,0 +1,180 @@
+Diagram:
+  DefinitionFiles:
+    - Type: URL
+      Url: https://raw.githubusercontent.com/awslabs/diagram-as-code/main/definitions/definition-for-aws-icons-light.yaml
+  Resources:
+    Canvas:
+      Type: AWS::Diagram::Canvas
+      Children: [AWSCloud, Internet]
+    AWSCloud:
+      Type: AWS::Diagram::Cloud
+      Preset: AWSCloudNoLogo
+      Title: "ADR-0012 | Option 3: Centralized Systems Manager endpoints"
+      Children: [Region]
+    Region:
+      Type: AWS::Region
+      Title: "us-east-1 | Workloads, inspection and endpoints in us-east-1a"
+      Direction: vertical
+      Children: [DNSAssociations, Network]
+    DNSAssociations:
+      Type: AWS::Diagram::Resource
+      Preset: Generic group
+      Title: "DNS configuration | Dashed lines are associations"
+      Children: [ConsumerVPCs, Profile, EndpointDNS]
+    ConsumerVPCs:
+      Type: AWS::Diagram::Resource
+      Title: "Spoke A and B\nVPC associations"
+    Profile:
+      Type: AWS::Route53
+      Title: "Route 53 Profile"
+    EndpointDNS:
+      Type: AWS::Route53::HostedZone
+      Title: "Shared endpoint associations\nAWS-managed private DNS"
+    Network:
+      Type: AWS::Diagram::HorizontalStack
+      Children: [Spokes, TGW, Targets]
+    Spokes:
+      Type: AWS::Diagram::VerticalStack
+      Children: [SpokeA, SpokeB]
+    SpokeA:
+      Type: AWS::EC2::VPC
+      Title: "Spoke A | 10.1.0.0/16"
+      Children: [SpokeAAZ]
+    SpokeAAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "us-east-1a"
+      Children: [WorkloadA, TransitA]
+    WorkloadA:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "Workload | 10.1.1.0/24"
+      Children: [InstanceA]
+    InstanceA:
+      Type: AWS::EC2::Instance
+      Title: "EC2 + SSM Agent"
+    TransitA:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "TGW subnet | 10.1.0.0/28"
+      Children: [AttachmentA]
+    AttachmentA:
+      Type: AWS::EC2::NetworkInterface
+      Title: "TGW attachment ENI"
+    SpokeB:
+      Type: AWS::EC2::VPC
+      Title: "Spoke B | 10.2.0.0/16"
+      Children: [SpokeBAZ]
+    SpokeBAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "us-east-1a"
+      Children: [WorkloadB, TransitB]
+    WorkloadB:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "Workload | 10.2.1.0/24"
+      Children: [InstanceB]
+    InstanceB:
+      Type: AWS::EC2::Instance
+      Title: "EC2 + SSM Agent"
+    TransitB:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "TGW subnet | 10.2.0.0/28"
+      Children: [AttachmentB]
+    AttachmentB:
+      Type: AWS::EC2::NetworkInterface
+      Title: "TGW attachment ENI"
+    TGW:
+      Type: AWS::EC2::TransitGateway
+      Title: "Transit Gateway\nSpoke / Inspection / Egress RTs"
+    Targets:
+      Type: AWS::Diagram::VerticalStack
+      Align: left
+      Children: [SharedPath, InspectionVPC, EgressVPC]
+    SharedPath:
+      Type: AWS::Diagram::HorizontalStack
+      Children: [SharedVPC, SystemsManager]
+    SharedVPC:
+      Type: AWS::EC2::VPC
+      Title: "New shared services VPC | CIDR to be assigned"
+      Children: [SharedAZ]
+    SharedAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "us-east-1a"
+      Children: [SharedTransit, EndpointSubnet]
+    SharedTransit:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "TGW attachment subnet"
+      Children: [SharedAttachment]
+    SharedAttachment:
+      Type: AWS::EC2::NetworkInterface
+      Title: "TGW attachment ENI"
+    EndpointSubnet:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "Endpoint subnet"
+      Children: [Endpoints]
+    Endpoints:
+      Type: AWS::EC2::VPCEndpoint
+      Title: "Interface VPC endpoints\nssm / ssmmessages / ec2messages"
+    SystemsManager:
+      Type: AWS::SSM
+      Title: "AWS Systems Manager\nvia AWS PrivateLink"
+    InspectionVPC:
+      Type: AWS::EC2::VPC
+      Title: "AWS-managed inspection VPC"
+      Children: [InspectionAZ]
+    InspectionAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "us-east-1a"
+      Children: [Firewall]
+    Firewall:
+      Type: AWS::NetworkFirewall
+      Title: "Network Firewall\nNative TGW attachment\nInspects traffic in both directions"
+    EgressVPC:
+      Type: AWS::EC2::VPC
+      Title: "Egress VPC | 100.64.0.0/16"
+      Children: [EgressAZ, IGW]
+    EgressAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "us-east-1a"
+      Children: [EgressTransit, PublicSubnet]
+    EgressTransit:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "TGW attachment subnet"
+      Children: [EgressAttachment]
+    EgressAttachment:
+      Type: AWS::EC2::NetworkInterface
+      Title: "TGW attachment ENI"
+    PublicSubnet:
+      Type: AWS::EC2::Subnet
+      Preset: PublicSubnet
+      Title: "Public subnet | 100.64.1.0/24"
+      Children: [NAT]
+    NAT:
+      Type: AWS::EC2::NatGateway
+      Title: "Zonal NAT Gateway"
+    IGW:
+      Type: AWS::EC2::InternetGateway
+      Title: "Internet gateway"
+    Internet:
+      Type: AWS::Diagram::Resource
+      Preset: Internet
+      Title: "Internet"
+  Links:
+    - {Source: ConsumerVPCs, SourcePosition: E, Target: Profile, TargetPosition: W, LineStyle: dashed}
+    - {Source: Profile, SourcePosition: E, Target: EndpointDNS, TargetPosition: W, LineStyle: dashed}
+    - {Source: InstanceA, SourcePosition: E, Target: AttachmentA, TargetPosition: W}
+    - {Source: InstanceB, SourcePosition: E, Target: AttachmentB, TargetPosition: W}
+    - {Source: AttachmentA, SourcePosition: E, Target: TGW, TargetPosition: W, Type: orthogonal}
+    - {Source: AttachmentB, SourcePosition: E, Target: TGW, TargetPosition: W, Type: orthogonal}
+    - {Source: TGW, SourcePosition: E, Target: SharedAttachment, TargetPosition: W, Type: orthogonal}
+    - {Source: TGW, SourcePosition: E, Target: Firewall, TargetPosition: W}
+    - {Source: TGW, SourcePosition: E, Target: EgressAttachment, TargetPosition: W, Type: orthogonal}
+    - {Source: SharedAttachment, SourcePosition: E, Target: Endpoints, TargetPosition: W}
+    - {Source: Endpoints, SourcePosition: E, Target: SystemsManager, TargetPosition: W}
+    - {Source: EgressAttachment, SourcePosition: E, Target: NAT, TargetPosition: W}
+    - {Source: NAT, SourcePosition: E, Target: IGW, TargetPosition: W}
+    - {Source: IGW, SourcePosition: E, Target: Internet, TargetPosition: W, Type: orthogonal}

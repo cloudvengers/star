@@ -1,0 +1,242 @@
+Diagram:
+  DefinitionFiles:
+    - Type: URL
+      Url: https://raw.githubusercontent.com/awslabs/diagram-as-code/main/definitions/definition-for-aws-icons-light.yaml
+  Resources:
+    Canvas:
+      Type: AWS::Diagram::Canvas
+      Direction: horizontal
+      Children: [AWSCloud, Internet]
+    AWSCloud:
+      Type: AWS::Diagram::Cloud
+      Preset: AWSCloudNoLogo
+      Title: "REVIEW ONLY | Cloud WAN + existing TGW-attached firewall"
+      Children: [Region]
+    Region:
+      Type: AWS::Region
+      Title: "us-east-1 | One Region | Workloads and firewall in AZ A"
+      Children: [Spokes, CloudWAN, Transit, Services]
+    Spokes:
+      Type: AWS::Diagram::VerticalStack
+      Children: [SpokeA, SpokeB]
+    SpokeA:
+      Type: AWS::EC2::VPC
+      Title: "Spoke A | 10.1.0.0/16"
+      Children: [SpokeAAZ]
+    SpokeAAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "AZ A"
+      Children: [WorkloadA, AttachmentA]
+    WorkloadA:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "Workload | 10.1.1.0/24"
+      Children: [EC2A]
+    EC2A:
+      Type: AWS::EC2::Instance
+      Title: "Service A"
+    AttachmentA:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "Cloud WAN attachment"
+      Children: [ENIA]
+    ENIA:
+      Type: AWS::EC2::NetworkInterface
+      Title: "VPC attachment A"
+    SpokeB:
+      Type: AWS::EC2::VPC
+      Title: "Spoke B | 10.2.0.0/16"
+      Children: [SpokeBAZ]
+    SpokeBAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "AZ A"
+      Children: [WorkloadB, AttachmentB]
+    WorkloadB:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "Workload | 10.2.1.0/24"
+      Children: [EC2B]
+    EC2B:
+      Type: AWS::EC2::Instance
+      Title: "Service B"
+    AttachmentB:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "Cloud WAN attachment"
+      Children: [ENIB]
+    ENIB:
+      Type: AWS::EC2::NetworkInterface
+      Title: "VPC attachment B"
+    CloudWAN:
+      Type: AWS::Diagram::Resource
+      Preset: Generic group
+      Title: "NEW | Cloud WAN Core Network"
+      Direction: vertical
+      Children: [CNE, Production, InspectionNFG]
+    CNE:
+      Type: AWS::NetworkManager::CoreNetwork
+      Title: "Core network edge | us-east-1"
+    Production:
+      Type: AWS::Diagram::Resource
+      Preset: Generic group
+      Title: "Production segment | logical policy"
+      Children: [Policy]
+    Policy:
+      Type: AWS::EC2::RouteTable
+      Title: "isolate-attachments: true\nsend-via: inspection (single-hop)\nsend-to: inspection (internet)"
+    InspectionNFG:
+      Type: AWS::Diagram::Resource
+      Preset: Generic group
+      Title: "Inspection NFG | logical group"
+      Children: [TGWRTAttachment]
+    TGWRTAttachment:
+      Type: AWS::NetworkManager::TransitGatewayRouteTableAttachment
+      Title: "TGW route table attachment\nPre-inspection RT"
+    Transit:
+      Type: AWS::Diagram::Resource
+      Preset: Generic group
+      Title: "RETAIN | Transit Gateway"
+      Direction: vertical
+      Children: [TGW, PreRT, PostRT, EgressRT]
+    TGW:
+      Type: AWS::EC2::TransitGateway
+      Title: "TGW | destination-based routing"
+    PreRT:
+      Type: AWS::EC2::RouteTable
+      Title: "From Cloud WAN\nDefault -> Firewall\nNo direct Spoke bypass routes"
+    PostRT:
+      Type: AWS::EC2::RouteTable
+      Title: "After inspection\nSpoke CIDRs -> Cloud WAN\nDefault -> Egress VPC"
+    EgressRT:
+      Type: AWS::EC2::RouteTable
+      Title: "From Egress VPC\nDefault -> Firewall"
+    Services:
+      Type: AWS::Diagram::VerticalStack
+      Children: [ManagedInspection, EgressVPC]
+    ManagedInspection:
+      Type: AWS::EC2::VPC
+      Title: "AWS-managed inspection VPC | retained"
+      Children: [FirewallAZ]
+    FirewallAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "AZ A | AWS manages internal infrastructure"
+      Children: [Firewall]
+    Firewall:
+      Type: AWS::NetworkFirewall
+      Title: "Network Firewall\nNative TGW attachment"
+    EgressVPC:
+      Type: AWS::EC2::VPC
+      Title: "Egress VPC | 100.64.0.0/16"
+      Direction: vertical
+      Children: [EgressAZ, EgressRegional]
+    EgressAZ:
+      Type: AWS::EC2::AvailabilityZone
+      Title: "AZ A"
+      Children: [EgressSubnet]
+    EgressSubnet:
+      Type: AWS::EC2::Subnet
+      Preset: PrivateSubnet
+      Title: "TGW attachment subnet"
+      Children: [EgressENI]
+    EgressENI:
+      Type: AWS::EC2::NetworkInterface
+      Title: "Egress TGW ENI"
+    EgressRegional:
+      Type: AWS::Diagram::HorizontalStack
+      Direction: vertical
+      Children: [EgressExit, NATRoutes]
+    EgressExit:
+      Type: AWS::Diagram::HorizontalStack
+      Children: [RegionalNAT, IGW]
+    RegionalNAT:
+      Type: AWS::EC2::NatGateway
+      Title: "Regional NAT | automatic\nADR-0001 | VPC-level resource"
+    NATRoutes:
+      Type: AWS::EC2::RouteTable
+      Title: "NAT route table\nSpoke CIDRs -> TGW\nDefault -> IGW"
+    IGW:
+      Type: AWS::EC2::InternetGateway
+      Title: "Internet gateway"
+    Internet:
+      Type: AWS::Diagram::Resource
+      Preset: Internet
+      Title: "Internet"
+  Links:
+    - Source: EC2A
+      SourcePosition: E
+      Target: ENIA
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead: {Type: Open}
+    - Source: EC2B
+      SourcePosition: E
+      Target: ENIB
+      TargetPosition: W
+      Type: orthogonal
+      TargetArrowHead: {Type: Open}
+    - Source: ENIA
+      SourcePosition: E
+      Target: CNE
+      TargetPosition: W
+      Type: orthogonal
+      SourceArrowHead: {Type: Open}
+      TargetArrowHead: {Type: Open}
+    - Source: ENIB
+      SourcePosition: E
+      Target: CNE
+      TargetPosition: W
+      Type: orthogonal
+      SourceArrowHead: {Type: Open}
+      TargetArrowHead: {Type: Open}
+    - Source: CNE
+      SourcePosition: E
+      Target: TGW
+      TargetPosition: W
+      Type: orthogonal
+      SourceArrowHead: {Type: Open}
+      TargetArrowHead: {Type: Open}
+      Labels:
+        TargetLeft:
+          Title: "Same-Region peering"
+    - Source: TGWRTAttachment
+      SourcePosition: E
+      Target: PreRT
+      TargetPosition: W
+      Type: orthogonal
+      LineStyle: dashed
+    - Source: TGW
+      SourcePosition: E
+      Target: Firewall
+      TargetPosition: W
+      Type: orthogonal
+      SourceArrowHead: {Type: Open}
+      TargetArrowHead: {Type: Open}
+    - Source: TGW
+      SourcePosition: E
+      Target: EgressENI
+      TargetPosition: W
+      Type: orthogonal
+      SourceArrowHead: {Type: Open}
+      TargetArrowHead: {Type: Open}
+    - Source: EgressENI
+      SourcePosition: S
+      Target: RegionalNAT
+      TargetPosition: N
+      Type: orthogonal
+      SourceArrowHead: {Type: Open}
+      TargetArrowHead: {Type: Open}
+    - Source: RegionalNAT
+      SourcePosition: E
+      Target: IGW
+      TargetPosition: W
+      Type: orthogonal
+      SourceArrowHead: {Type: Open}
+      TargetArrowHead: {Type: Open}
+    - Source: IGW
+      SourcePosition: E
+      Target: Internet
+      TargetPosition: W
+      Type: orthogonal
+      SourceArrowHead: {Type: Open}
+      TargetArrowHead: {Type: Open}
+

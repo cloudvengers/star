@@ -1,0 +1,19 @@
+# Alert on risky geos
+alert ip $HOME_NET any -> any any (msg:"Egress traffic to RU"; flow:to_server; geoip:dst,RU; metadata:geo RU; sid:100001;)
+alert ip $HOME_NET any -> any any (msg:"Egress traffic to CN"; flow:to_server; geoip:dst,CN; metadata:geo CN; sid:100002;)
+
+# Alert on high risk TLDs
+alert tls $HOME_NET any -> any any (tls.sni; content:".ru"; nocase; endswith; msg:"High risk TLD detected"; flow:to_server; sid:100003;)
+alert http $HOME_NET any -> any any (http.host; content:".ru"; endswith; msg:"High risk TLD detected"; flow:to_server; sid:100004;)
+alert tls $HOME_NET any -> any any (tls.sni; content:".xyz"; nocase; endswith; msg:"High risk TLD detected"; flow:to_server; sid:100005;)
+alert http $HOME_NET any -> any any (http.host; content:".xyz"; endswith; msg:"High risk TLD detected"; flow:to_server; sid:100006;)
+alert tls $HOME_NET any -> any any (tls.sni; content:".info"; nocase; endswith; msg:"High risk TLD detected"; flow:to_server; sid:100007;)
+alert http $HOME_NET any -> any any (http.host; content:".info"; endswith; msg:"High risk TLD detected"; flow:to_server; sid:100008;)
+alert tls $HOME_NET any -> any any (tls.sni; content:".onion"; nocase; endswith; msg:"High risk TLD detected"; flow:to_server; sid:100009;)
+alert http $HOME_NET any -> any any (http.host; content:".onion"; endswith; msg:"High risk TLD detected"; flow:to_server; sid:1000010;)
+
+# Alert on specific protocols
+alert icmp any any -> any any (msg:"Alert on ICMP"; sid:1000011;)
+alert http any any -> any any (msg:"Alert on http"; sid:1000012;)
+alert tls any any -> any any (msg:"Alert on tls (https)"; sid:1000013;)
+alert ssh any any -> any any (msg:"Alert on ssh"; sid:1000014;)
